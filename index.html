@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0e0d12">
+<title>LAYOUT FORGE</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{
+  --bg:#0e0d12;
+  --bg2:#161420;
+  --panel-dark:#1b1826;
+  --gold:#c9a227;
+  --gold-dim:#8c701e;
+  --gold-soft:rgba(201,162,39,.18);
+  --line:#332d45;
+  --text:#e9e4d8;
+  --text-dim:#8b8698;
+  --danger:#b3452f;
+  --canvas-dot:#232035;
+  --radius:10px;
+  font-family:'Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+html,body{
+  margin:0; padding:0; width:100%; height:100%; overflow:hidden;
+  background:var(--bg); color:var(--text);
+  touch-action:none;
+  overscroll-behavior:none;
+}
+#app{position:fixed; inset:0; display:flex; flex-direction:column;}
+
+/* ---------- TOPBAR ---------- */
+#topbar{
+  height:44px; flex:0 0 auto;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 10px; padding-top:env(safe-area-inset-top);
+  background:linear-gradient(180deg,var(--bg2),var(--bg));
+  border-bottom:1px solid var(--line);
+  z-index:50;
+}
+#topbar .brand{
+  font-size:12px; letter-spacing:3px; color:var(--gold);
+  font-weight:600;
+}
+#topbar .brand span{color:var(--text-dim); letter-spacing:1px; font-size:9px; display:block; margin-top:-2px;}
+#topbar .actions{display:flex; gap:8px;}
+.icon-btn{
+  width:32px; height:32px; border-radius:8px;
+  background:var(--panel-dark); border:1px solid var(--line);
+  color:var(--gold); display:flex; align-items:center; justify-content:center;
+  font-size:15px; cursor:pointer;
+}
+.icon-btn.active{background:var(--gold-soft); border-color:var(--gold);}
+.icon-btn.danger{color:#e08a6f;}
+
+/* ---------- CANVAS ---------- */
+#canvasWrap{
+  position:relative; flex:1 1 auto; overflow:hidden;
+  background:
+    radial-gradient(circle, var(--canvas-dot) 1px, transparent 1.2px) 0 0/18px 18px,
+    var(--bg);
+}
+#canvas{position:absolute; inset:0;}
+
+/* ---------- ELEMENTS ---------- */
+.el-wrap{position:absolute; left:0; top:0; touch-action:none;}
+.el-inner{
+  position:relative; transform-origin:center center;
+  display:flex; align-items:center; justify-content:center;
+}
+.el-inner.locked{outline:2px dashed rgba(201,162,39,.35); outline-offset:3px;}
+.el-inner.selected{outline:2px solid var(--gold); outline-offset:3px;}
+
+/* generic asset visuals - neutral "ui kit" look */
+.asset{width:100%; height:100%; font-family:system-ui,sans-serif;}
+.asset-button{
+  width:100%; height:100%; border-radius:8px;
+  background:#f4f2ec; border:1px solid #cfcabb; color:#1c1c1c;
+  display:flex; align-items:center; justify-content:center;
+  font-size:14px; font-weight:600; box-shadow:0 2px 4px rgba(0,0,0,.25);
+}
+.asset-button.pressed{transform:scale(.94); background:#e4e0d2;}
+.asset-panel{
+  width:100%; height:100%; border-radius:10px;
+  background:rgba(244,242,236,.92); border:1px solid #cfcabb;
+  box-shadow:0 3px 10px rgba(0,0,0,.35);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.asset-panel .p-head{
+  flex:0 0 auto; height:20px; background:#e6e2d4;
+  display:flex; align-items:center; justify-content:center;
+  border-bottom:1px solid #cfcabb; cursor:grab;
+}
+.asset-panel .p-head .grip{color:#9a927a; font-size:10px; letter-spacing:2px;}
+.asset-panel .p-body{
+  flex:1 1 auto; overflow-y:auto; overflow-x:hidden;
+  -webkit-overflow-scrolling:touch; touch-action:pan-y;
+  padding:8px; display:flex; flex-direction:column; gap:8px;
+}
+.asset-panel .p-add{
+  flex:0 0 auto; height:26px; margin:6px 8px 8px;
+  background:var(--gold-soft); border:1px dashed var(--gold-dim);
+  border-radius:6px; color:var(--gold-dim); font-size:12px;
+  display:flex; align-items:center; justify-content:center;
+}
+.p-child-wrap{position:relative; flex:0 0 auto; width:100%;}
+.p-child-wrap .el-inner{width:100%; height:44px;}
+
+.asset-slider{width:100%; height:100%; display:flex; align-items:center; padding:0 6px;}
+.asset-slider .track{
+  position:relative; width:100%; height:4px; background:#cfcabb; border-radius:3px;
+}
+.asset-slider .thumb{
+  position:absolute; top:50%; width:20px; height:20px; border-radius:50%;
+  background:#f4f2ec; border:2px solid var(--gold-dim);
+  transform:translate(-50%,-50%); box-shadow:0 2px 4px rgba(0,0,0,.3);
+}
+.asset-select{
+  width:100%; height:100%; position:relative;
+}
+.asset-select .s-head{
+  width:100%; height:100%; border-radius:8px; background:#f4f2ec;
+  border:1px solid #cfcabb; display:flex; align-items:center; justify-content:space-between;
+  padding:0 10px; font-size:13px; color:#1c1c1c;
+}
+.asset-select .s-list{
+  position:absolute; top:100%; left:0; width:100%; margin-top:4px;
+  background:#fbfaf6; border:1px solid #cfcabb; border-radius:8px;
+  box-shadow:0 4px 10px rgba(0,0,0,.4); overflow:hidden; z-index:5;
+  max-height:160px; overflow-y:auto;
+}
+.asset-select .s-list div{padding:8px 10px; font-size:13px; color:#1c1c1c; border-bottom:1px solid #eee;}
+.asset-select .s-list div:last-child{border-bottom:none;}
+.asset-textbox{
+  width:100%; height:100%; border-radius:8px; background:#f4f2ec;
+  border:1px solid #cfcabb; display:flex; align-items:center; padding:0 10px;
+  font-size:13px; color:#7a7568;
+}
+.asset-textbox.focused{border-color:var(--gold-dim); color:#1c1c1c;}
+.asset-textbox input{
+  border:none; background:transparent; outline:none; width:100%;
+  font-size:13px; color:#1c1c1c; pointer-events:none;
+}
+.asset-textbox.focused input{pointer-events:auto;}
+.asset-toggle{
+  width:100%; height:100%; display:flex; align-items:center; justify-content:center;
+}
+.asset-toggle .t-track{
+  width:100%; height:60%; border-radius:20px; background:#cfcabb; position:relative;
+  transition:background .15s;
+}
+.asset-toggle .t-thumb{
+  position:absolute; top:2px; left:2px; width:calc(100% * 0.42); height:calc(100% - 4px);
+  border-radius:50%; background:#f4f2ec; box-shadow:0 1px 3px rgba(0,0,0,.4);
+  transition:left .15s;
+}
+.asset-toggle.on .t-track{background:var(--gold-dim);}
+.asset-toggle.on .t-thumb{left:calc(58% - 2px);}
+
+/* ---------- SELECTION UI (toolbar + handle) ---------- */
+.ui-toolbar{
+  position:absolute; display:flex; gap:4px; z-index:30;
+  background:var(--panel-dark); border:1px solid var(--gold-dim);
+  border-radius:8px; padding:3px; box-shadow:0 3px 8px rgba(0,0,0,.4);
+}
+.ui-toolbar button{
+  width:26px; height:26px; border:none; border-radius:5px; background:transparent;
+  color:var(--gold); font-size:13px; display:flex; align-items:center; justify-content:center;
+}
+.ui-toolbar button:active{background:var(--gold-soft);}
+.ui-handle{
+  position:absolute; width:26px; height:26px; border-radius:50%;
+  background:var(--gold); color:var(--bg); display:flex; align-items:center; justify-content:center;
+  font-size:13px; z-index:30; box-shadow:0 2px 6px rgba(0,0,0,.5); touch-action:none;
+}
+.ui-resize{
+  position:absolute; width:22px; height:22px; border-radius:6px;
+  background:var(--gold); color:var(--bg); display:flex; align-items:center; justify-content:center;
+  font-size:12px; z-index:30; box-shadow:0 2px 6px rgba(0,0,0,.5); touch-action:none;
+}
+
+/* ---------- DRAWER ---------- */
+#drawerHandle{
+  position:absolute; left:50%; bottom:0; transform:translateX(-50%);
+  width:120px; height:26px; background:var(--panel-dark);
+  border:1px solid var(--gold-dim); border-bottom:none;
+  border-radius:10px 10px 0 0; z-index:40;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--gold); font-size:11px; letter-spacing:2px;
+  touch-action:none;
+}
+#drawer{
+  position:absolute; left:0; right:0; bottom:0; z-index:39;
+  background:linear-gradient(180deg,var(--bg2),var(--panel-dark));
+  border-top:1px solid var(--gold-dim);
+  border-radius:16px 16px 0 0;
+  transform:translateY(100%); transition:transform .22s ease;
+  padding:14px 12px calc(14px + env(safe-area-inset-bottom));
+  max-height:64vh; overflow-y:auto;
+  box-shadow:0 -6px 24px rgba(0,0,0,.5);
+}
+#drawer.open{transform:translateY(0);}
+#drawer h3{
+  margin:0 0 10px; font-size:11px; letter-spacing:2px; color:var(--text-dim); font-weight:600;
+}
+.asset-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px;}
+.asset-item{
+  background:var(--panel-dark); border:1px solid var(--line); border-radius:10px;
+  padding:10px 4px; display:flex; flex-direction:column; align-items:center; gap:6px;
+  color:var(--text);
+}
+.asset-item .glyph{font-size:20px; color:var(--gold);}
+.asset-item .lbl{font-size:10px; color:var(--text-dim); text-align:center;}
+#drawerFooter{display:flex; gap:8px; padding-top:6px; border-top:1px solid var(--line);}
+#drawerFooter button{
+  flex:1; padding:10px; background:var(--panel-dark); border:1px solid var(--line);
+  border-radius:8px; color:var(--text-dim); font-size:12px;
+}
+#drawerFooter button.warn{color:#e08a6f; border-color:#5a3327;}
+
+/* preview mode: hide chrome */
+body.preview #drawerHandle,
+body.preview #drawer,
+body.preview .ui-toolbar,
+body.preview .ui-handle,
+body.preview .ui-resize,
+body.preview .p-add{display:none !important;}
+body.preview .el-inner.selected,
+body.preview .el-inner.locked{outline:none !important;}
+
+#hint{
+  position:absolute; left:0; right:0; top:8px; text-align:center; z-index:20;
+  font-size:11px; color:var(--text-dim); pointer-events:none; padding:0 20px;
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div class="brand">LAYOUT FORGE<span>mockup táctil // A51</span></div>
+    <div class="actions">
+      <button class="icon-btn" id="btnUndo" title="Deshacer">↺</button>
+      <button class="icon-btn" id="btnPreview" title="Fijar todo / Vista previa">🔓</button>
+    </div>
+  </div>
+  <div id="canvasWrap">
+    <div id="hint">Arrastrá desde abajo para abrir la biblioteca</div>
+    <div id="canvas"></div>
+  </div>
+  <div id="drawerHandle">▲ BIBLIOTECA</div>
+  <div id="drawer">
+    <h3>ASSETS GENÉRICOS</h3>
+    <div class="asset-grid" id="assetGrid"></div>
+    <div id="drawerFooter">
+      <button id="btnCollapse">Cerrar biblioteca</button>
+      <button class="warn" id="btnClear">Limpiar lienzo</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ================= CONFIG ================= */
+const ASSET_DEFS = {
+  button:  {label:'Botón',    glyph:'▭', w:140, h:48},
+  panel:   {label:'Panel',    glyph:'▤', w:280, h:220},
+  slider:  {label:'Slider',   glyph:'⎯●', w:200, h:40},
+  select:  {label:'Selector', glyph:'▾', w:180, h:44},
+  textbox: {label:'Cuadro texto', glyph:'▯', w:200, h:44},
+  toggle:  {label:'Interruptor', glyph:'⏻', w:64, h:34},
+};
+const STORAGE_KEY = 'layoutforge_state_v1';
+const MIN_SCALE = 0.4, MAX_SCALE = 3;
+
+/* ================= STATE ================= */
+let state = {
+  elements: [],   // top-level elements
+  nextId: 1,
+  nextZ: 1,
+};
+let selectedId = null;
+let previewMode = false;
+let drawerOpen = false;
+let history = []; // simple undo stack (snapshots)
+
+const canvas = document.getElementById('canvas');
+const canvasWrap = document.getElementById('canvasWrap');
+const drawer = document.getElementById('drawer');
+const drawerHandle = document.getElementById('drawerHandle');
+const assetGrid = document.getElementById('assetGrid');
+const hint = document.getElementById('hint');
+const btnPreview = document.getElementById('btnPreview');
+
+/* ================= PERSISTENCE ================= */
+function save(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){ const parsed = JSON.parse(raw); if(parsed && parsed.elements) state = parsed; }
+  }catch(e){}
+}
+function pushHistory(){
+  history.push(JSON.stringify(state));
+  if(history.length > 25) history.shift();
+}
+function undo(){
+  if(history.length === 0) return;
+  const prev = history.pop();
+  state = JSON.parse(prev);
+  selectedId = null;
+  renderAll();
+  save();
+}
+
+/* ================= MODEL HELPERS ================= */
+function newElement(type, x, y, parentId){
+  const def = ASSET_DEFS[type];
+  const id = 'e' + (state.nextId++);
+  const el = {
+    id, type, parentId: parentId || null,
+    x: x, y: y, w: def.w, h: def.h,
+    rot: 0, scale: 1, locked: false, z: state.nextZ++,
+    props: defaultProps(type),
+    children: type === 'panel' ? [] : undefined,
+  };
+  return el;
+}
+function defaultProps(type){
+  if(type === 'button') return {label:'Botón'};
+  if(type === 'select') return {options:['Opción 1','Opción 2','Opción 3','Opción 4'], value:'Opción 1', open:false};
+  if(type === 'slider') return {value:0.5};
+  if(type === 'textbox') return {value:'', focused:false};
+  if(type === 'toggle') return {on:false};
+  return {};
+}
+function findEl(id){
+  for(const e of state.elements){
+    if(e.id === id) return e;
+    if(e.type === 'panel' && e.children){
+      for(const c of e.children) if(c.id === id) return c;
+    }
+  }
+  return null;
+}
+function findParentPanel(childId){
+  for(const e of state.elements){
+    if(e.type === 'panel' && e.children && e.children.some(c=>c.id===childId)) return e;
+  }
+  return null;
+}
+
+/* ================= RENDER ================= */
+function renderAll(){
+  canvas.innerHTML = '';
+  state.elements
+    .slice()
+    .sort((a,b)=>a.z-b.z)
+    .forEach(e => canvas.appendChild(buildElNode(e)));
+  document.body.classList.toggle('preview', previewMode);
+  btnPreview.textContent = previewMode ? '🔒' : '🔓';
+  btnPreview.classList.toggle('active', previewMode);
+  hint.style.display = state.elements.length === 0 && !drawerOpen ? 'block' : 'none';
+}
+
+function buildElNode(e, isChild){
+  const wrap = document.createElement('div');
+  wrap.className = 'el-wrap';
+  wrap.dataset.id = e.id;
+  if(!isChild){
+    wrap.style.left = e.x + 'px';
+    wrap.style.top = e.y + 'px';
+    wrap.style.zIndex = e.z;
+  } else {
+    wrap.style.position = 'relative';
+  }
+
+  const inner = document.createElement('div');
+  inner.className = 'el-inner' + (e.locked ? ' locked':'') + (selectedId===e.id ? ' selected':'');
+  inner.style.width = e.w + 'px';
+  inner.style.height = e.h + 'px';
+  if(!isChild){
+    inner.style.transform = `translate(-50%,-50%) rotate(${e.rot}deg) scale(${e.scale})`;
+  }
+  inner.appendChild(buildAssetVisual(e));
+  wrap.appendChild(inner);
+
+  if(isChild){
+    const pcw = document.createElement('div');
+    pcw.className = 'p-child-wrap';
+    pcw.dataset.id = e.id;
+    pcw.appendChild(inner);
+    attachChildInteraction(pcw, e);
+    return pcw;
+  }
+
+  attachTopInteraction(wrap, inner, e);
+
+  if(selectedId === e.id && !previewMode){
+    wrap.appendChild(buildToolbar(e));
+    if(e.type !== 'panel'){
+      wrap.appendChild(buildRotateScaleHandle(e));
+    } else {
+      wrap.appendChild(buildResizeHandle(e));
+    }
+  }
+
+  return wrap;
+}
+
+function buildAssetVisual(e){
+  const box = document.createElement('div'); box.className = 'asset';
+  if(e.type === 'button'){
+    box.classList.add('asset-button');
+    box.textContent = e.props.label;
+  } else if(e.type === 'panel'){
+    box.classList.add('asset-panel');
+    const head = document.createElement('div'); head.className='p-head';
+    head.innerHTML = '<span class="grip">▬ ▬ ▬</span>';
+    const body = document.createElement('div'); body.className='p-body';
+    (e.children||[]).forEach(c => body.appendChild(buildElNode(c, true)));
+    box.appendChild(head); box.appendChild(body);
+    if(!previewMode){
+      const add = document.createElement('div'); add.className='p-add';
+      add.textContent = '+ agregar control';
+      add.addEventListener('pointerdown', ev=>{ ev.stopPropagation(); });
+      add.addEventListener('click', ev=>{ ev.stopPropagation(); openDrawerForPanel(e.id); });
+      box.appendChild(add);
+    }
+  } else if(e.type === 'slider'){
+    box.classList.add('asset-slider');
+    box.innerHTML = `<div class="track"><div class="thumb" style="left:${e.props.value*100}%"></div></div>`;
+  } else if(e.type === 'select'){
+    box.classList.add('asset-select');
+    const head = document.createElement('div'); head.className='s-head';
+    head.innerHTML = `<span>${e.props.value}</span><span>▾</span>`;
+    box.appendChild(head);
+    if(e.props.open){
+      const list = document.createElement('div'); list.className='s-list';
+      e.props.options.forEach(opt=>{
+        const item = document.createElement('div');
+        item.textContent = opt;
+        item.addEventListener('pointerdown', ev=>ev.stopPropagation());
+        item.addEventListener('click', ev=>{
+          ev.stopPropagation();
+          e.props.value = opt; e.props.open = false;
+          renderAll(); save();
+        });
+        list.appendChild(item);
+      });
+      box.appendChild(list);
+    }
+  } else if(e.type === 'textbox'){
+    box.classList.add('asset-textbox');
+    if(e.props.focused) box.classList.add('focused');
+    box.innerHTML = `<input placeholder="texto..." value="${escapeHtml(e.props.value)}">`;
+  } else if(e.type === 'toggle'){
+    box.classList.add('asset-toggle');
+    if(e.props.on) box.classList.add('on');
+    box.innerHTML = `<div class="t-track"><div class="t-thumb"></div></div>`;
+  }
+  return box;
+}
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function buildToolbar(e){
+  const bar = document.createElement('div');
+  bar.className = 'ui-toolbar';
+  bar.style.left = e.x + 'px';
+  bar.style.top = (e.y - (e.h*e.scale)/2 - 34) + 'px';
+  bar.style.transform = 'translateX(-50%)';
+
+  const lockBtn = document.createElement('button');
+  lockBtn.textContent = e.locked ? '🔒' : '🔓';
+  lockBtn.addEventListener('pointerdown', ev=>ev.stopPropagation());
+  lockBtn.addEventListener('click', ev=>{
+    ev.stopPropagation(); pushHistory();
+    e.locked = !e.locked; renderAll(); save();
+  });
+
+  const dupBtn = document.createElement('button');
+  dupBtn.textContent = '⧉';
+  dupBtn.addEventListener('pointerdown', ev=>ev.stopPropagation());
+  dupBtn.addEventListener('click', ev=>{
+    ev.stopPropagation(); pushHistory();
+    const clone = JSON.parse(JSON.stringify(e));
+    clone.id = 'e'+(state.nextId++);
+    clone.x += 24; clone.y += 24; clone.z = state.nextZ++;
+    state.elements.push(clone);
+    selectedId = clone.id;
+    renderAll(); save();
+  });
+
+  const delBtn = document.createElement('button');
+  delBtn.textContent = '🗑';
+  delBtn.addEventListener('pointerdown', ev=>ev.stopPropagation());
+  delBtn.addEventListener('click', ev=>{
+    ev.stopPropagation(); pushHistory();
+    state.elements = state.elements.filter(x=>x.id!==e.id);
+    selectedId = null;
+    renderAll(); save();
+  });
+
+  bar.appendChild(lockBtn); bar.appendChild(dupBtn); bar.appendChild(delBtn);
+  return bar;
+}
+
+function buildRotateScaleHandle(e){
+  const h = document.createElement('div');
+  h.className = 'ui-handle';
+  h.textContent = '⤢';
+  positionHandle(h, e);
+  h.addEventListener('pointerdown', ev=>startRotateScale(ev, e));
+  return h;
+}
+function buildResizeHandle(e){
+  const h = document.createElement('div');
+  h.className = 'ui-resize';
+  h.textContent = '⤡';
+  positionHandle(h, e);
+  h.addEventListener('pointerdown', ev=>startResize(ev, e));
+  return h;
+}
+function positionHandle(h, e){
+  h.style.left = (e.x + (e.w*e.scale)/2) + 'px';
+  h.style.top = (e.y + (e.h*e.scale)/2) + 'px';
+  h.style.transform = 'translate(-50%,-50%)';
+}
+
+/* ================= TOP-LEVEL INTERACTION (move / select / activate) ================= */
+function attachTopInteraction(wrap, inner, e){
+  let mode = null; // 'move' | 'longpress-pending'
+  let startX=0, startY=0, origX=0, origY=0;
+  let longPressTimer = null;
+  let moved = false;
+
+  wrap.addEventListener('pointerdown', ev=>{
+    ev.stopPropagation();
+    startX = ev.clientX; startY = ev.clientY;
+    origX = e.x; origY = e.y; moved = false;
+    wrap.setPointerCapture(ev.pointerId);
+
+    const isActivated = previewMode || e.locked;
+
+    if(isActivated){
+      // long-press to select/edit; short tap triggers native behavior
+      longPressTimer = setTimeout(()=>{
+        longPressTimer = null;
+        selectedId = e.id;
+        renderAll();
+      }, 480);
+      mode = 'wait-activated';
+    } else {
+      mode = 'move';
+      selectedId = e.id;
+    }
+  });
+
+  wrap.addEventListener('pointermove', ev=>{
+    if(mode === 'move'){
+      const dx = ev.clientX - startX, dy = ev.clientY - startY;
+      if(Math.abs(dx)>3||Math.abs(dy)>3) moved = true;
+      e.x = origX + dx; e.y = origY + dy;
+      wrap.style.left = e.x+'px'; wrap.style.top = e.y+'px';
+      syncOverlay(e);
+    } else if(mode === 'wait-activated'){
+      const dx = ev.clientX - startX, dy = ev.clientY - startY;
+      if(Math.abs(dx)>6||Math.abs(dy)>6){
+        if(longPressTimer){ clearTimeout(longPressTimer); longPressTimer=null; }
+        mode = null; // cancel: locked element doesn't move on plain drag
+      }
+    }
+  });
+
+  wrap.addEventListener('pointerup', ev=>{
+    if(mode === 'move'){
+      if(moved){ pushHistory(); save(); }
+      else { renderAll(); } // just a select tap
+    } else if(mode === 'wait-activated'){
+      if(longPressTimer){
+        clearTimeout(longPressTimer); longPressTimer=null;
+        // it was a short tap -> trigger native behavior
+        triggerActivate(e);
+      }
+    }
+    mode = null;
+  });
+
+  wrap.addEventListener('pointercancel', ()=>{ mode=null; if(longPressTimer){clearTimeout(longPressTimer); longPressTimer=null;} });
+}
+
+function triggerActivate(e){
+  pushHistory();
+  if(e.type === 'button'){
+    // momentary press feedback
+    const btn = document.querySelector(`.el-wrap[data-id="${e.id}"] .asset-button`);
+    if(btn){
+      btn.classList.add('pressed');
+      setTimeout(()=>btn.classList.remove('pressed'), 160);
+    }
+  } else if(e.type === 'toggle'){
+    e.props.on = !e.props.on; renderAll(); save();
+  } else if(e.type === 'select'){
+    e.props.open = !e.props.open; renderAll(); save();
+  } else if(e.type === 'textbox'){
+    e.props.focused = true; renderAll();
+    const input = document.querySelector(`.el-wrap[data-id="${e.id}"] input`);
+    if(input) setTimeout(()=>input.focus(), 30);
+  } else if(e.type === 'panel'){
+    // just select header for future use; body scroll already works natively
+  } else if(e.type === 'slider'){
+    // handled by dedicated thumb drag below (see attachSliderDrag)
+  }
+}
+
+/* slider: drag the thumb when activated, without moving the element */
+document.addEventListener('pointerdown', function(ev){
+  const track = ev.target.closest('.asset-slider');
+  if(!track) return;
+  const wrap = ev.target.closest('.el-wrap');
+  if(!wrap) return;
+  const id = wrap.dataset.id;
+  const e = findEl(id);
+  if(!e) return;
+  const isActivated = previewMode || e.locked;
+  if(!isActivated) return; // let normal move handler deal with it
+  ev.stopPropagation();
+  const trackEl = track.querySelector('.track');
+  function update(clientX){
+    const rect = trackEl.getBoundingClientRect();
+    let v = (clientX - rect.left) / rect.width;
+    v = Math.max(0, Math.min(1, v));
+    e.props.value = v;
+    const thumb = track.querySelector('.thumb');
+    if(thumb) thumb.style.left = (v*100)+'%';
+  }
+  update(ev.clientX);
+  function onMove(mv){ update(mv.clientX); }
+  function onUp(){
+    document.removeEventListener('pointermove', onMove);
+    document.removeEventListener('pointerup', onUp);
+    save();
+  }
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+}, true);
+
+/* ================= CHILD (inside panel) INTERACTION ================= */
+function attachChildInteraction(pcw, e){
+  let pressTimer = null;
+  pcw.addEventListener('pointerdown', ev=>{
+    ev.stopPropagation();
+    const isActivated = previewMode || e.locked;
+    if(isActivated){
+      pressTimer = setTimeout(()=>{ pressTimer=null; selectedId = e.id; renderAll(); }, 480);
+    } else {
+      selectedId = e.id;
+      renderAll();
+    }
+  });
+  pcw.addEventListener('pointerup', ev=>{
+    if(pressTimer){ clearTimeout(pressTimer); pressTimer=null; triggerActivate(e); }
+  });
+  pcw.addEventListener('pointercancel', ()=>{ if(pressTimer){clearTimeout(pressTimer); pressTimer=null;} });
+
+  if(selectedId === e.id && !previewMode){
+    const mini = document.createElement('div');
+    mini.className = 'ui-toolbar';
+    mini.style.position = 'absolute';
+    mini.style.right = '2px'; mini.style.top = '-30px';
+    const lockBtn = document.createElement('button');
+    lockBtn.textContent = e.locked ? '🔒' : '🔓';
+    lockBtn.addEventListener('click', ev=>{ ev.stopPropagation(); e.locked=!e.locked; renderAll(); save(); });
+    const delBtn = document.createElement('button');
+    delBtn.textContent = '🗑';
+    delBtn.addEventListener('click', ev=>{
+      ev.stopPropagation(); pushHistory();
+      const panel = findParentPanel(e.id);
+      if(panel) panel.children = panel.children.filter(c=>c.id!==e.id);
+      selectedId = null; renderAll(); save();
+    });
+    mini.appendChild(lockBtn); mini.appendChild(delBtn);
+    pcw.appendChild(mini);
+  }
+}
+
+/* ================= ROTATE + SCALE (single corner handle) ================= */
+function startRotateScale(ev, e){
+  ev.stopPropagation();
+  const cx = e.x, cy = e.y;
+  const startAngle = Math.atan2(ev.clientY - cy - canvasOffsetY(), ev.clientX - cx - canvasOffsetX());
+  const startDist = Math.hypot(ev.clientX - cx - canvasOffsetX(), ev.clientY - cy - canvasOffsetY());
+  const origRot = e.rot, origScale = e.scale;
+
+  function onMove(mv){
+    const ang = Math.atan2(mv.clientY - cy - canvasOffsetY(), mv.clientX - cx - canvasOffsetX());
+    const dist = Math.hypot(mv.clientX - cx - canvasOffsetX(), mv.clientY - cy - canvasOffsetY());
+    const deltaDeg = (ang - startAngle) * 180/Math.PI;
+    e.rot = origRot + deltaDeg;
+    let sc = origScale * (dist / Math.max(1,startDist));
+    e.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, sc));
+    const wrap = document.querySelector(`.el-wrap[data-id="${e.id}"]`);
+    if(wrap){
+      const inner = wrap.querySelector('.el-inner');
+      inner.style.transform = `translate(-50%,-50%) rotate(${e.rot}deg) scale(${e.scale})`;
+    }
+    syncOverlay(e);
+  }
+  function onUp(){
+    document.removeEventListener('pointermove', onMove);
+    document.removeEventListener('pointerup', onUp);
+    pushHistory(); save(); renderAll();
+  }
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+}
+
+function startResize(ev, e){
+  ev.stopPropagation();
+  const startX = ev.clientX, startY = ev.clientY;
+  const origW = e.w, origH = e.h;
+  function onMove(mv){
+    const dx = mv.clientX - startX, dy = mv.clientY - startY;
+    e.w = Math.max(120, origW + dx*2);
+    e.h = Math.max(100, origH + dy*2);
+    const wrap = document.querySelector(`.el-wrap[data-id="${e.id}"]`);
+    if(wrap){
+      const inner = wrap.querySelector('.el-inner');
+      inner.style.width = e.w+'px'; inner.style.height = e.h+'px';
+    }
+    syncOverlay(e);
+  }
+  function onUp(){
+    document.removeEventListener('pointermove', onMove);
+    document.removeEventListener('pointerup', onUp);
+    pushHistory(); save(); renderAll();
+  }
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+}
+
+function canvasOffsetX(){ return canvasWrap.getBoundingClientRect().left; }
+function canvasOffsetY(){ return canvasWrap.getBoundingClientRect().top; }
+
+function syncOverlay(e){
+  const bar = document.querySelector('.ui-toolbar');
+  if(bar && selectedId===e.id){
+    bar.style.left = e.x+'px';
+    bar.style.top = (e.y - (e.h*e.scale)/2 - 34) + 'px';
+  }
+  const handle = document.querySelector('.ui-handle, .ui-resize');
+  if(handle && selectedId===e.id){
+    handle.style.left = (e.x + (e.w*e.scale)/2) + 'px';
+    handle.style.top = (e.y + (e.h*e.scale)/2) + 'px';
+  }
+}
+
+/* ================= CANVAS BACKGROUND TAP = DESELECT ================= */
+canvasWrap.addEventListener('pointerdown', ev=>{
+  if(ev.target === canvasWrap || ev.target === canvas){
+    selectedId = null;
+    closeDrawer();
+    renderAll();
+  }
+});
+
+/* ================= DRAWER ================= */
+let drawerTargetPanel = null; // if set, next spawned asset goes inside this panel
+
+function buildAssetGrid(){
+  assetGrid.innerHTML = '';
+  Object.keys(ASSET_DEFS).forEach(type=>{
+    const def = ASSET_DEFS[type];
+    const item = document.createElement('div');
+    item.className = 'asset-item';
+    item.innerHTML = `<div class="glyph">${def.glyph}</div><div class="lbl">${def.label}</div>`;
+    item.addEventListener('click', ()=>spawnAsset(type));
+    assetGrid.appendChild(item);
+  });
+}
+function spawnAsset(type){
+  pushHistory();
+  if(drawerTargetPanel){
+    const panel = findEl(drawerTargetPanel);
+    if(panel && panel.type === 'panel'){
+      if(type === 'panel'){ drawerTargetPanel=null; closeDrawer(); return; } // no nested panels
+      const child = newElement(type, 0, 0, panel.id);
+      panel.children.push(child);
+      selectedId = child.id;
+    }
+    drawerTargetPanel = null;
+  } else {
+    const rect = canvasWrap.getBoundingClientRect();
+    const cx = rect.width/2 + (Math.random()*30-15);
+    const cy = rect.height/2 + (Math.random()*30-15);
+    const el = newElement(type, cx, cy);
+    state.elements.push(el);
+    selectedId = el.id;
+  }
+  closeDrawer();
+  renderAll();
+  save();
+}
+function openDrawerForPanel(panelId){
+  drawerTargetPanel = panelId;
+  openDrawer();
+}
+function openDrawer(){ drawerOpen = true; drawer.classList.add('open'); hint.style.display='none'; }
+function closeDrawer(){ drawerOpen = false; drawer.classList.remove('open'); drawerTargetPanel=null; }
+function toggleDrawer(){ drawerOpen ? closeDrawer() : openDrawer(); }
+
+drawerHandle.addEventListener('click', toggleDrawer);
+document.getElementById('btnCollapse').addEventListener('click', closeDrawer);
+document.getElementById('btnClear').addEventListener('click', ()=>{
+  if(confirm('¿Borrar todos los elementos del lienzo?')){
+    pushHistory();
+    state.elements = [];
+    selectedId = null;
+    renderAll(); save();
+  }
+});
+
+/* drag-up gesture on handle to open drawer */
+(function(){
+  let startY = null;
+  drawerHandle.addEventListener('pointerdown', ev=>{ startY = ev.clientY; });
+  drawerHandle.addEventListener('pointermove', ev=>{
+    if(startY === null) return;
+    if(startY - ev.clientY > 30){ openDrawer(); startY = null; }
+  });
+  drawerHandle.addEventListener('pointerup', ()=>{ startY = null; });
+})();
+/* swipe down on open drawer (near top) to close */
+(function(){
+  let startY = null;
+  drawer.addEventListener('pointerdown', ev=>{
+    if(ev.clientY - drawer.getBoundingClientRect().top < 30) startY = ev.clientY;
+  });
+  drawer.addEventListener('pointermove', ev=>{
+    if(startY===null) return;
+    if(ev.clientY - startY > 40){ closeDrawer(); startY=null; }
+  });
+  drawer.addEventListener('pointerup', ()=>{ startY=null; });
+})();
+
+/* ================= TOPBAR ================= */
+document.getElementById('btnPreview').addEventListener('click', ()=>{
+  previewMode = !previewMode;
+  if(previewMode){ selectedId = null; closeDrawer(); }
+  renderAll();
+});
+document.getElementById('btnUndo').addEventListener('click', undo);
+
+/* ================= INIT ================= */
+load();
+buildAssetGrid();
+renderAll();
+
+/* Register service worker for offline/installable use */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+
+})();
+</script>
+</body>
+</html>
