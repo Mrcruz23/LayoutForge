@@ -40,7 +40,7 @@ html,body{
   padding:0 10px; padding-top:env(safe-area-inset-top);
   background:linear-gradient(180deg,var(--bg2),var(--bg));
   border-bottom:1px solid var(--line);
-  z-index:50;
+  z-index:6000; position:relative;
 }
 #topbar .brand{
   font-size:12px; letter-spacing:3px; color:var(--gold);
@@ -64,7 +64,8 @@ html,body{
     radial-gradient(circle, var(--canvas-dot) 1px, transparent 1.2px) 0 0/18px 18px,
     var(--bg);
 }
-#canvas{position:absolute; inset:0;}
+#canvas{position:absolute; inset:0; z-index:1;}
+#selectionLayer{position:absolute; inset:0; z-index:500; pointer-events:none;}
 
 /* ---------- ELEMENTS ---------- */
 .el-wrap{position:absolute; left:0; top:0; touch-action:none;}
@@ -82,8 +83,12 @@ html,body{
   background:#f4f2ec; border:1px solid #cfcabb; color:#1c1c1c;
   display:flex; align-items:center; justify-content:center;
   font-size:14px; font-weight:600; box-shadow:0 2px 4px rgba(0,0,0,.25);
+  padding:0 6px; text-align:center; overflow:hidden;
 }
-.asset-button.pressed{transform:scale(.94); background:#e4e0d2;}
+.asset-button.active{
+  background:#3b6ef0; border-color:#2b52c4; color:#fff;
+  box-shadow:0 0 0 2px rgba(59,110,240,.35), 0 2px 8px rgba(59,110,240,.5);
+}
 .asset-panel{
   width:100%; height:100%; border-radius:10px;
   background:rgba(244,242,236,.92); border:1px solid #cfcabb;
@@ -133,6 +138,9 @@ html,body{
   box-shadow:0 4px 10px rgba(0,0,0,.4); overflow:hidden; z-index:5;
   max-height:160px; overflow-y:auto;
 }
+.asset-select .s-list.up{
+  top:auto; bottom:100%; margin-top:0; margin-bottom:4px;
+}
 .asset-select .s-list div{padding:8px 10px; font-size:13px; color:#1c1c1c; border-bottom:1px solid #eee;}
 .asset-select .s-list div:last-child{border-bottom:none;}
 .asset-textbox{
@@ -160,12 +168,18 @@ html,body{
 }
 .asset-toggle.on .t-track{background:var(--gold-dim);}
 .asset-toggle.on .t-thumb{left:calc(58% - 2px);}
+.asset-text{
+  width:100%; height:100%; display:flex; align-items:center; justify-content:center;
+  color:#ddd8c8; font-size:16px; font-weight:500; text-align:center;
+  white-space:pre-wrap; word-break:break-word; padding:2px;
+}
 
-/* ---------- SELECTION UI (toolbar + handle) ---------- */
+/* ---------- SELECTION UI (toolbar + handles) - overlay layer, always on top ---------- */
 .ui-toolbar{
-  position:absolute; display:flex; gap:4px; z-index:30;
+  position:absolute; display:flex; gap:4px; z-index:10;
   background:var(--panel-dark); border:1px solid var(--gold-dim);
   border-radius:8px; padding:3px; box-shadow:0 3px 8px rgba(0,0,0,.4);
+  pointer-events:auto; transform:translate(-50%,-100%);
 }
 .ui-toolbar button{
   width:26px; height:26px; border:none; border-radius:5px; background:transparent;
@@ -173,17 +187,44 @@ html,body{
 }
 .ui-toolbar button:active{background:var(--gold-soft);}
 .ui-handle{
-  position:absolute; width:26px; height:26px; border-radius:50%;
+  position:absolute; width:28px; height:28px; border-radius:50%;
   background:var(--gold); color:var(--bg); display:flex; align-items:center; justify-content:center;
-  font-size:13px; z-index:30; box-shadow:0 2px 6px rgba(0,0,0,.5); touch-action:none;
+  font-size:13px; z-index:10; box-shadow:0 2px 6px rgba(0,0,0,.5); touch-action:none;
+  pointer-events:auto; transform:translate(-50%,-50%);
 }
-.ui-resize{
-  position:absolute; width:22px; height:22px; border-radius:6px;
-  background:var(--gold); color:var(--bg); display:flex; align-items:center; justify-content:center;
-  font-size:12px; z-index:30; box-shadow:0 2px 6px rgba(0,0,0,.5); touch-action:none;
-}
+.ui-handle.resize{border-radius:6px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div class="brand">LAYOUT FORGE<span>mockup táctil // A51</span></div>
+    <div class="actions">
+      <button class="icon-btn" id="btnUndo" title="Deshacer">↺</button>
+      <button class="icon-btn" id="btnPreview" title="Fijar todo / Vista previa">🔓</button>
+    </div>
+  </div>
+  <div id="canvasWrap">
+    <div id="hint">Arrastrá desde abajo para abrir la biblioteca</div>
+    <div id="canvas"></div>
+    <div id="selectionLayer"></div>
+  </div>
+  <div id="drawerHandle">▲ BIBLIOTECA</div>
+  <div id="drawer">
+    <h3>ASSETS GENÉRICOS</h3>
+    <div class="asset-grid" id="assetGrid"></div>
+    <div id="drawerFooter">
+      <button id="btnCollapse">Cerrar biblioteca</button>
+      <button class="warn" id="btnClear">Limpiar lienzo</button>
+    </div>
+  </div>
+</div>
 
-/* ---------- DRAWER ---------- */
+<style>
+#hint{
+  position:absolute; left:0; right:0; top:8px; text-align:center; z-index:20;
+  font-size:11px; color:var(--text-dim); pointer-events:none; padding:0 20px;
+}
 #drawerHandle{
   position:absolute; left:50%; bottom:0; transform:translateX(-50%);
   width:120px; height:26px; background:var(--panel-dark);
@@ -225,42 +266,11 @@ html,body{
 /* preview mode: hide chrome */
 body.preview #drawerHandle,
 body.preview #drawer,
-body.preview .ui-toolbar,
-body.preview .ui-handle,
-body.preview .ui-resize,
+body.preview #selectionLayer,
 body.preview .p-add{display:none !important;}
 body.preview .el-inner.selected,
 body.preview .el-inner.locked{outline:none !important;}
-
-#hint{
-  position:absolute; left:0; right:0; top:8px; text-align:center; z-index:20;
-  font-size:11px; color:var(--text-dim); pointer-events:none; padding:0 20px;
-}
 </style>
-</head>
-<body>
-<div id="app">
-  <div id="topbar">
-    <div class="brand">LAYOUT FORGE<span>mockup táctil // A51</span></div>
-    <div class="actions">
-      <button class="icon-btn" id="btnUndo" title="Deshacer">↺</button>
-      <button class="icon-btn" id="btnPreview" title="Fijar todo / Vista previa">🔓</button>
-    </div>
-  </div>
-  <div id="canvasWrap">
-    <div id="hint">Arrastrá desde abajo para abrir la biblioteca</div>
-    <div id="canvas"></div>
-  </div>
-  <div id="drawerHandle">▲ BIBLIOTECA</div>
-  <div id="drawer">
-    <h3>ASSETS GENÉRICOS</h3>
-    <div class="asset-grid" id="assetGrid"></div>
-    <div id="drawerFooter">
-      <button id="btnCollapse">Cerrar biblioteca</button>
-      <button class="warn" id="btnClear">Limpiar lienzo</button>
-    </div>
-  </div>
-</div>
 
 <script>
 (function(){
@@ -268,29 +278,27 @@ body.preview .el-inner.locked{outline:none !important;}
 
 /* ================= CONFIG ================= */
 const ASSET_DEFS = {
-  button:  {label:'Botón',    glyph:'▭', w:140, h:48},
-  panel:   {label:'Panel',    glyph:'▤', w:280, h:220},
-  slider:  {label:'Slider',   glyph:'⎯●', w:200, h:40},
-  select:  {label:'Selector', glyph:'▾', w:180, h:44},
-  textbox: {label:'Cuadro texto', glyph:'▯', w:200, h:44},
-  toggle:  {label:'Interruptor', glyph:'⏻', w:64, h:34},
+  button:  {label:'Botón',        glyph:'▭',  w:140, h:48},
+  panel:   {label:'Panel',        glyph:'▤',  w:280, h:220},
+  slider:  {label:'Slider',       glyph:'⎯●', w:200, h:40},
+  select:  {label:'Selector',     glyph:'▾',  w:180, h:44},
+  textbox: {label:'Cuadro texto', glyph:'▯',  w:200, h:44},
+  toggle:  {label:'Interruptor',  glyph:'⏻',  w:64,  h:34},
+  text:    {label:'Texto libre',  glyph:'T',  w:160, h:40},
 };
-const STORAGE_KEY = 'layoutforge_state_v1';
+const STORAGE_KEY = 'layoutforge_state_v2';
 const MIN_SCALE = 0.4, MAX_SCALE = 3;
 
 /* ================= STATE ================= */
-let state = {
-  elements: [],   // top-level elements
-  nextId: 1,
-  nextZ: 1,
-};
+let state = { elements: [], nextId: 1, nextZ: 1 };
 let selectedId = null;
 let previewMode = false;
 let drawerOpen = false;
-let history = []; // simple undo stack (snapshots)
+let history = [];
 
 const canvas = document.getElementById('canvas');
 const canvasWrap = document.getElementById('canvasWrap');
+const selectionLayer = document.getElementById('selectionLayer');
 const drawer = document.getElementById('drawer');
 const drawerHandle = document.getElementById('drawerHandle');
 const assetGrid = document.getElementById('assetGrid');
@@ -298,9 +306,7 @@ const hint = document.getElementById('hint');
 const btnPreview = document.getElementById('btnPreview');
 
 /* ================= PERSISTENCE ================= */
-function save(){
-  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
-}
+function save(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){} }
 function load(){
   try{
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -313,8 +319,7 @@ function pushHistory(){
 }
 function undo(){
   if(history.length === 0) return;
-  const prev = history.pop();
-  state = JSON.parse(prev);
+  state = JSON.parse(history.pop());
   selectedId = null;
   renderAll();
   save();
@@ -324,46 +329,50 @@ function undo(){
 function newElement(type, x, y, parentId){
   const def = ASSET_DEFS[type];
   const id = 'e' + (state.nextId++);
-  const el = {
+  return {
     id, type, parentId: parentId || null,
-    x: x, y: y, w: def.w, h: def.h,
-    rot: 0, scale: 1, locked: false, z: state.nextZ++,
+    x, y, w: def.w, h: def.h,
+    rot: 0, scaleX: 1, scaleY: 1, locked: false, z: state.nextZ++,
     props: defaultProps(type),
     children: type === 'panel' ? [] : undefined,
   };
-  return el;
 }
 function defaultProps(type){
-  if(type === 'button') return {label:'Botón'};
-  if(type === 'select') return {options:['Opción 1','Opción 2','Opción 3','Opción 4'], value:'Opción 1', open:false};
+  if(type === 'button') return {label:'Botón', active:false};
+  if(type === 'select') return {options:['Opción 1','Opción 2','Opción 3','Opción 4'], value:'Opción 1', open:false, dir:'down'};
   if(type === 'slider') return {value:0.5};
   if(type === 'textbox') return {value:'', focused:false};
   if(type === 'toggle') return {on:false};
+  if(type === 'text') return {text:'Texto'};
   return {};
 }
 function findEl(id){
   for(const e of state.elements){
     if(e.id === id) return e;
-    if(e.type === 'panel' && e.children){
-      for(const c of e.children) if(c.id === id) return c;
-    }
+    if(e.type === 'panel' && e.children) for(const c of e.children) if(c.id === id) return c;
   }
   return null;
 }
 function findParentPanel(childId){
-  for(const e of state.elements){
-    if(e.type === 'panel' && e.children && e.children.some(c=>c.id===childId)) return e;
-  }
+  for(const e of state.elements) if(e.type === 'panel' && e.children && e.children.some(c=>c.id===childId)) return e;
   return null;
+}
+function halfSize(e){
+  if(e.type === 'panel') return {hw:e.w/2, hh:e.h/2};
+  return {hw:(e.w*(e.scaleX||1))/2, hh:(e.h*(e.scaleY||1))/2};
+}
+function localToCanvas(e, lx, ly){
+  const rad = ((e.rot||0) * Math.PI/180);
+  const rx = lx*Math.cos(rad) - ly*Math.sin(rad);
+  const ry = lx*Math.sin(rad) + ly*Math.cos(rad);
+  return {x: e.x+rx, y: e.y+ry};
 }
 
 /* ================= RENDER ================= */
 function renderAll(){
   canvas.innerHTML = '';
-  state.elements
-    .slice()
-    .sort((a,b)=>a.z-b.z)
-    .forEach(e => canvas.appendChild(buildElNode(e)));
+  state.elements.slice().sort((a,b)=>a.z-b.z).forEach(e => canvas.appendChild(buildElNode(e)));
+  renderSelectionUI();
   document.body.classList.toggle('preview', previewMode);
   btnPreview.textContent = previewMode ? '🔒' : '🔓';
   btnPreview.classList.toggle('active', previewMode);
@@ -387,7 +396,7 @@ function buildElNode(e, isChild){
   inner.style.width = e.w + 'px';
   inner.style.height = e.h + 'px';
   if(!isChild){
-    inner.style.transform = `translate(-50%,-50%) rotate(${e.rot}deg) scale(${e.scale})`;
+    inner.style.transform = `translate(-50%,-50%) rotate(${e.rot||0}deg) scale(${e.scaleX||1}, ${e.scaleY||1})`;
   }
   inner.appendChild(buildAssetVisual(e));
   wrap.appendChild(inner);
@@ -401,17 +410,7 @@ function buildElNode(e, isChild){
     return pcw;
   }
 
-  attachTopInteraction(wrap, inner, e);
-
-  if(selectedId === e.id && !previewMode){
-    wrap.appendChild(buildToolbar(e));
-    if(e.type !== 'panel'){
-      wrap.appendChild(buildRotateScaleHandle(e));
-    } else {
-      wrap.appendChild(buildResizeHandle(e));
-    }
-  }
-
+  attachTopInteraction(wrap, e);
   return wrap;
 }
 
@@ -419,6 +418,7 @@ function buildAssetVisual(e){
   const box = document.createElement('div'); box.className = 'asset';
   if(e.type === 'button'){
     box.classList.add('asset-button');
+    if(e.props.active) box.classList.add('active');
     box.textContent = e.props.label;
   } else if(e.type === 'panel'){
     box.classList.add('asset-panel');
@@ -443,7 +443,8 @@ function buildAssetVisual(e){
     head.innerHTML = `<span>${e.props.value}</span><span>▾</span>`;
     box.appendChild(head);
     if(e.props.open){
-      const list = document.createElement('div'); list.className='s-list';
+      const list = document.createElement('div');
+      list.className = 's-list' + (e.props.dir==='up' ? ' up':'');
       e.props.options.forEach(opt=>{
         const item = document.createElement('div');
         item.textContent = opt;
@@ -465,78 +466,92 @@ function buildAssetVisual(e){
     box.classList.add('asset-toggle');
     if(e.props.on) box.classList.add('on');
     box.innerHTML = `<div class="t-track"><div class="t-thumb"></div></div>`;
+  } else if(e.type === 'text'){
+    box.classList.add('asset-text');
+    box.textContent = e.props.text;
   }
   return box;
 }
 function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
-function buildToolbar(e){
+/* ================= SELECTION UI (separate overlay layer, always on top) ================= */
+function renderSelectionUI(){
+  selectionLayer.innerHTML = '';
+  if(!selectedId || previewMode) return;
+  const e = findEl(selectedId);
+  if(!e) return;
+  const isChild = !!e.parentId;
+  if(isChild) return; // children get their own inline mini toolbar
+
+  const {hw, hh} = halfSize(e);
+
+  // toolbar
+  const barPt = localToCanvas(e, 0, -hh-46);
   const bar = document.createElement('div');
   bar.className = 'ui-toolbar';
-  bar.style.left = e.x + 'px';
-  bar.style.top = (e.y - (e.h*e.scale)/2 - 34) + 'px';
-  bar.style.transform = 'translateX(-50%)';
+  bar.style.left = barPt.x + 'px';
+  bar.style.top = barPt.y + 'px';
 
-  const lockBtn = document.createElement('button');
-  lockBtn.textContent = e.locked ? '🔒' : '🔓';
-  lockBtn.addEventListener('pointerdown', ev=>ev.stopPropagation());
-  lockBtn.addEventListener('click', ev=>{
-    ev.stopPropagation(); pushHistory();
-    e.locked = !e.locked; renderAll(); save();
-  });
-
-  const dupBtn = document.createElement('button');
-  dupBtn.textContent = '⧉';
-  dupBtn.addEventListener('pointerdown', ev=>ev.stopPropagation());
-  dupBtn.addEventListener('click', ev=>{
-    ev.stopPropagation(); pushHistory();
+  addToolbarBtn(bar, e.locked ? '🔒' : '🔓', ()=>{ pushHistory(); e.locked=!e.locked; renderAll(); save(); });
+  if(e.type === 'button' || e.type === 'text'){
+    addToolbarBtn(bar, '✎', ()=>{
+      const cur = e.type==='button' ? e.props.label : e.props.text;
+      const val = prompt('Texto:', cur);
+      if(val !== null){
+        pushHistory();
+        if(e.type==='button') e.props.label = val; else e.props.text = val;
+        renderAll(); save();
+      }
+    });
+  }
+  if(e.type === 'select'){
+    addToolbarBtn(bar, e.props.dir==='up' ? '⬆' : '⬇', ()=>{
+      pushHistory(); e.props.dir = e.props.dir==='up' ? 'down' : 'up'; renderAll(); save();
+    });
+  }
+  addToolbarBtn(bar, '⧉', ()=>{
+    pushHistory();
     const clone = JSON.parse(JSON.stringify(e));
-    clone.id = 'e'+(state.nextId++);
-    clone.x += 24; clone.y += 24; clone.z = state.nextZ++;
-    state.elements.push(clone);
-    selectedId = clone.id;
-    renderAll(); save();
+    clone.id = 'e'+(state.nextId++); clone.x+=24; clone.y+=24; clone.z=state.nextZ++;
+    state.elements.push(clone); selectedId = clone.id; renderAll(); save();
   });
-
-  const delBtn = document.createElement('button');
-  delBtn.textContent = '🗑';
-  delBtn.addEventListener('pointerdown', ev=>ev.stopPropagation());
-  delBtn.addEventListener('click', ev=>{
-    ev.stopPropagation(); pushHistory();
+  addToolbarBtn(bar, '🗑', ()=>{
+    pushHistory();
     state.elements = state.elements.filter(x=>x.id!==e.id);
-    selectedId = null;
-    renderAll(); save();
+    selectedId = null; renderAll(); save();
   });
+  selectionLayer.appendChild(bar);
 
-  bar.appendChild(lockBtn); bar.appendChild(dupBtn); bar.appendChild(delBtn);
-  return bar;
+  if(e.type === 'panel'){
+    addResizeHandle(localToCanvas(e, hw, 0), '↔', ev=>startPanelResize(ev, e, 'w'));
+    addResizeHandle(localToCanvas(e, 0, hh), '↕', ev=>startPanelResize(ev, e, 'h'));
+    addResizeHandle(localToCanvas(e, hw, hh), '⤡', ev=>startPanelResize(ev, e, 'both'));
+  } else {
+    addResizeHandle(localToCanvas(e, 0, -hh-16), '↻', ev=>startRotate(ev, e));
+    addResizeHandle(localToCanvas(e, hw, 0), '↔', ev=>startScale(ev, e, 'x'));
+    addResizeHandle(localToCanvas(e, 0, hh), '↕', ev=>startScale(ev, e, 'y'));
+    addResizeHandle(localToCanvas(e, hw, hh), '⤢', ev=>startScale(ev, e, 'both'));
+  }
 }
-
-function buildRotateScaleHandle(e){
+function addToolbarBtn(bar, label, onClick){
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.addEventListener('pointerdown', ev=>ev.stopPropagation());
+  b.addEventListener('click', ev=>{ ev.stopPropagation(); onClick(); });
+  bar.appendChild(b);
+}
+function addResizeHandle(pt, label, onDown){
   const h = document.createElement('div');
-  h.className = 'ui-handle';
-  h.textContent = '⤢';
-  positionHandle(h, e);
-  h.addEventListener('pointerdown', ev=>startRotateScale(ev, e));
-  return h;
-}
-function buildResizeHandle(e){
-  const h = document.createElement('div');
-  h.className = 'ui-resize';
-  h.textContent = '⤡';
-  positionHandle(h, e);
-  h.addEventListener('pointerdown', ev=>startResize(ev, e));
-  return h;
-}
-function positionHandle(h, e){
-  h.style.left = (e.x + (e.w*e.scale)/2) + 'px';
-  h.style.top = (e.y + (e.h*e.scale)/2) + 'px';
-  h.style.transform = 'translate(-50%,-50%)';
+  h.className = 'ui-handle resize';
+  h.textContent = label;
+  h.style.left = pt.x+'px'; h.style.top = pt.y+'px';
+  h.addEventListener('pointerdown', onDown);
+  selectionLayer.appendChild(h);
 }
 
 /* ================= TOP-LEVEL INTERACTION (move / select / activate) ================= */
-function attachTopInteraction(wrap, inner, e){
-  let mode = null; // 'move' | 'longpress-pending'
+function attachTopInteraction(wrap, e){
+  let mode = null;
   let startX=0, startY=0, origX=0, origY=0;
   let longPressTimer = null;
   let moved = false;
@@ -550,7 +565,6 @@ function attachTopInteraction(wrap, inner, e){
     const isActivated = previewMode || e.locked;
 
     if(isActivated){
-      // long-press to select/edit; short tap triggers native behavior
       longPressTimer = setTimeout(()=>{
         longPressTimer = null;
         selectedId = e.id;
@@ -569,24 +583,23 @@ function attachTopInteraction(wrap, inner, e){
       if(Math.abs(dx)>3||Math.abs(dy)>3) moved = true;
       e.x = origX + dx; e.y = origY + dy;
       wrap.style.left = e.x+'px'; wrap.style.top = e.y+'px';
-      syncOverlay(e);
+      if(selectedId === e.id) renderSelectionUI();
     } else if(mode === 'wait-activated'){
       const dx = ev.clientX - startX, dy = ev.clientY - startY;
       if(Math.abs(dx)>6||Math.abs(dy)>6){
         if(longPressTimer){ clearTimeout(longPressTimer); longPressTimer=null; }
-        mode = null; // cancel: locked element doesn't move on plain drag
+        mode = null;
       }
     }
   });
 
   wrap.addEventListener('pointerup', ev=>{
     if(mode === 'move'){
-      if(moved){ pushHistory(); save(); }
-      else { renderAll(); } // just a select tap
+      if(moved){ pushHistory(); save(); renderSelectionUI(); }
+      else { renderAll(); }
     } else if(mode === 'wait-activated'){
       if(longPressTimer){
         clearTimeout(longPressTimer); longPressTimer=null;
-        // it was a short tap -> trigger native behavior
         triggerActivate(e);
       }
     }
@@ -599,12 +612,7 @@ function attachTopInteraction(wrap, inner, e){
 function triggerActivate(e){
   pushHistory();
   if(e.type === 'button'){
-    // momentary press feedback
-    const btn = document.querySelector(`.el-wrap[data-id="${e.id}"] .asset-button`);
-    if(btn){
-      btn.classList.add('pressed');
-      setTimeout(()=>btn.classList.remove('pressed'), 160);
-    }
+    e.props.active = !e.props.active; renderAll(); save();
   } else if(e.type === 'toggle'){
     e.props.on = !e.props.on; renderAll(); save();
   } else if(e.type === 'select'){
@@ -613,10 +621,6 @@ function triggerActivate(e){
     e.props.focused = true; renderAll();
     const input = document.querySelector(`.el-wrap[data-id="${e.id}"] input`);
     if(input) setTimeout(()=>input.focus(), 30);
-  } else if(e.type === 'panel'){
-    // just select header for future use; body scroll already works natively
-  } else if(e.type === 'slider'){
-    // handled by dedicated thumb drag below (see attachSliderDrag)
   }
 }
 
@@ -626,11 +630,10 @@ document.addEventListener('pointerdown', function(ev){
   if(!track) return;
   const wrap = ev.target.closest('.el-wrap');
   if(!wrap) return;
-  const id = wrap.dataset.id;
-  const e = findEl(id);
+  const e = findEl(wrap.dataset.id);
   if(!e) return;
   const isActivated = previewMode || e.locked;
-  if(!isActivated) return; // let normal move handler deal with it
+  if(!isActivated) return;
   ev.stopPropagation();
   const trackEl = track.querySelector('.track');
   function update(clientX){
@@ -643,11 +646,7 @@ document.addEventListener('pointerdown', function(ev){
   }
   update(ev.clientX);
   function onMove(mv){ update(mv.clientX); }
-  function onUp(){
-    document.removeEventListener('pointermove', onMove);
-    document.removeEventListener('pointerup', onUp);
-    save();
-  }
+  function onUp(){ document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); save(); }
   document.addEventListener('pointermove', onMove);
   document.addEventListener('pointerup', onUp);
 }, true);
@@ -661,20 +660,28 @@ function attachChildInteraction(pcw, e){
     if(isActivated){
       pressTimer = setTimeout(()=>{ pressTimer=null; selectedId = e.id; renderAll(); }, 480);
     } else {
-      selectedId = e.id;
-      renderAll();
+      selectedId = e.id; renderAll();
     }
   });
-  pcw.addEventListener('pointerup', ev=>{
-    if(pressTimer){ clearTimeout(pressTimer); pressTimer=null; triggerActivate(e); }
-  });
+  pcw.addEventListener('pointerup', ()=>{ if(pressTimer){ clearTimeout(pressTimer); pressTimer=null; triggerActivate(e); } });
   pcw.addEventListener('pointercancel', ()=>{ if(pressTimer){clearTimeout(pressTimer); pressTimer=null;} });
 
   if(selectedId === e.id && !previewMode){
     const mini = document.createElement('div');
     mini.className = 'ui-toolbar';
-    mini.style.position = 'absolute';
-    mini.style.right = '2px'; mini.style.top = '-30px';
+    mini.style.position = 'absolute'; mini.style.transform = 'none';
+    mini.style.right = '2px'; mini.style.top = '-32px'; mini.style.left = 'auto';
+    const editBtn = (e.type==='button'||e.type==='text') ? mini : null;
+    if(e.type==='button' || e.type==='text'){
+      const eb = document.createElement('button'); eb.textContent = '✎';
+      eb.addEventListener('click', ev=>{
+        ev.stopPropagation();
+        const cur = e.type==='button' ? e.props.label : e.props.text;
+        const val = prompt('Texto:', cur);
+        if(val!==null){ pushHistory(); if(e.type==='button') e.props.label=val; else e.props.text=val; renderAll(); save(); }
+      });
+      mini.appendChild(eb);
+    }
     const lockBtn = document.createElement('button');
     lockBtn.textContent = e.locked ? '🔒' : '🔓';
     lockBtn.addEventListener('click', ev=>{ ev.stopPropagation(); e.locked=!e.locked; renderAll(); save(); });
@@ -691,88 +698,96 @@ function attachChildInteraction(pcw, e){
   }
 }
 
-/* ================= ROTATE + SCALE (single corner handle) ================= */
-function startRotateScale(ev, e){
-  ev.stopPropagation();
-  const cx = e.x, cy = e.y;
-  const startAngle = Math.atan2(ev.clientY - cy - canvasOffsetY(), ev.clientX - cx - canvasOffsetX());
-  const startDist = Math.hypot(ev.clientX - cx - canvasOffsetX(), ev.clientY - cy - canvasOffsetY());
-  const origRot = e.rot, origScale = e.scale;
+/* ================= TRANSFORM HANDLES ================= */
+function canvasOffsetX(){ return canvasWrap.getBoundingClientRect().left; }
+function canvasOffsetY(){ return canvasWrap.getBoundingClientRect().top; }
 
+function startRotate(ev, e){
+  ev.stopPropagation(); ev.preventDefault();
+  const cx = e.x + canvasOffsetX(), cy = e.y + canvasOffsetY();
+  const startAngle = Math.atan2(ev.clientY - cy, ev.clientX - cx);
+  const origRot = e.rot || 0;
   function onMove(mv){
-    const ang = Math.atan2(mv.clientY - cy - canvasOffsetY(), mv.clientX - cx - canvasOffsetX());
-    const dist = Math.hypot(mv.clientX - cx - canvasOffsetX(), mv.clientY - cy - canvasOffsetY());
+    const ang = Math.atan2(mv.clientY - cy, mv.clientX - cx);
     const deltaDeg = (ang - startAngle) * 180/Math.PI;
     e.rot = origRot + deltaDeg;
-    let sc = origScale * (dist / Math.max(1,startDist));
-    e.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, sc));
-    const wrap = document.querySelector(`.el-wrap[data-id="${e.id}"]`);
-    if(wrap){
-      const inner = wrap.querySelector('.el-inner');
-      inner.style.transform = `translate(-50%,-50%) rotate(${e.rot}deg) scale(${e.scale})`;
-    }
-    syncOverlay(e);
+    applyLiveTransform(e); renderSelectionUI();
   }
-  function onUp(){
-    document.removeEventListener('pointermove', onMove);
-    document.removeEventListener('pointerup', onUp);
-    pushHistory(); save(); renderAll();
-  }
+  function onUp(){ document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); pushHistory(); save(); renderAll(); }
   document.addEventListener('pointermove', onMove);
   document.addEventListener('pointerup', onUp);
 }
 
-function startResize(ev, e){
-  ev.stopPropagation();
+function startScale(ev, e, axis){
+  ev.stopPropagation(); ev.preventDefault();
+  const cx = e.x, cy = e.y;
+  const rad = (e.rot||0) * Math.PI/180;
+  const origSX = e.scaleX||1, origSY = e.scaleY||1;
+  const hw0 = e.w/2, hh0 = e.h/2;
+
+  function toLocal(clientX, clientY){
+    const px = clientX - canvasOffsetX() - cx, py = clientY - canvasOffsetY() - cy;
+    const lx =  px*Math.cos(rad) + py*Math.sin(rad);
+    const ly = -px*Math.sin(rad) + py*Math.cos(rad);
+    return {lx, ly};
+  }
+  const start = toLocal(ev.clientX, ev.clientY);
+  const startDist = Math.hypot(start.lx, start.ly) || 1;
+
+  function onMove(mv){
+    const {lx, ly} = toLocal(mv.clientX, mv.clientY);
+    if(axis === 'x'){
+      let sx = (Math.max(20, lx) * 2) / e.w;
+      e.scaleX = Math.max(MIN_SCALE, Math.min(MAX_SCALE, sx));
+    } else if(axis === 'y'){
+      let sy = (Math.max(20, ly) * 2) / e.h;
+      e.scaleY = Math.max(MIN_SCALE, Math.min(MAX_SCALE, sy));
+    } else {
+      const dist = Math.hypot(lx, ly);
+      const ratio = dist / startDist;
+      e.scaleX = Math.max(MIN_SCALE, Math.min(MAX_SCALE, origSX*ratio));
+      e.scaleY = Math.max(MIN_SCALE, Math.min(MAX_SCALE, origSY*ratio));
+    }
+    applyLiveTransform(e); renderSelectionUI();
+  }
+  function onUp(){ document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); pushHistory(); save(); renderAll(); }
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+}
+
+function startPanelResize(ev, e, axis){
+  ev.stopPropagation(); ev.preventDefault();
   const startX = ev.clientX, startY = ev.clientY;
   const origW = e.w, origH = e.h;
   function onMove(mv){
     const dx = mv.clientX - startX, dy = mv.clientY - startY;
-    e.w = Math.max(120, origW + dx*2);
-    e.h = Math.max(100, origH + dy*2);
+    if(axis === 'w' || axis === 'both') e.w = Math.max(140, origW + dx*2);
+    if(axis === 'h' || axis === 'both') e.h = Math.max(100, origH + dy*2);
     const wrap = document.querySelector(`.el-wrap[data-id="${e.id}"]`);
-    if(wrap){
-      const inner = wrap.querySelector('.el-inner');
-      inner.style.width = e.w+'px'; inner.style.height = e.h+'px';
-    }
-    syncOverlay(e);
+    if(wrap){ const inner = wrap.querySelector('.el-inner'); inner.style.width = e.w+'px'; inner.style.height = e.h+'px'; }
+    renderSelectionUI();
   }
-  function onUp(){
-    document.removeEventListener('pointermove', onMove);
-    document.removeEventListener('pointerup', onUp);
-    pushHistory(); save(); renderAll();
-  }
+  function onUp(){ document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); pushHistory(); save(); renderAll(); }
   document.addEventListener('pointermove', onMove);
   document.addEventListener('pointerup', onUp);
 }
 
-function canvasOffsetX(){ return canvasWrap.getBoundingClientRect().left; }
-function canvasOffsetY(){ return canvasWrap.getBoundingClientRect().top; }
-
-function syncOverlay(e){
-  const bar = document.querySelector('.ui-toolbar');
-  if(bar && selectedId===e.id){
-    bar.style.left = e.x+'px';
-    bar.style.top = (e.y - (e.h*e.scale)/2 - 34) + 'px';
-  }
-  const handle = document.querySelector('.ui-handle, .ui-resize');
-  if(handle && selectedId===e.id){
-    handle.style.left = (e.x + (e.w*e.scale)/2) + 'px';
-    handle.style.top = (e.y + (e.h*e.scale)/2) + 'px';
-  }
+function applyLiveTransform(e){
+  const wrap = document.querySelector(`.el-wrap[data-id="${e.id}"]`);
+  if(!wrap) return;
+  const inner = wrap.querySelector('.el-inner');
+  inner.style.transform = `translate(-50%,-50%) rotate(${e.rot||0}deg) scale(${e.scaleX||1}, ${e.scaleY||1})`;
 }
 
 /* ================= CANVAS BACKGROUND TAP = DESELECT ================= */
 canvasWrap.addEventListener('pointerdown', ev=>{
-  if(ev.target === canvasWrap || ev.target === canvas){
-    selectedId = null;
-    closeDrawer();
-    renderAll();
+  if(ev.target === canvasWrap || ev.target === canvas || ev.target === selectionLayer){
+    selectedId = null; closeDrawer(); renderAll();
   }
 });
 
 /* ================= DRAWER ================= */
-let drawerTargetPanel = null; // if set, next spawned asset goes inside this panel
+let drawerTargetPanel = null;
 
 function buildAssetGrid(){
   assetGrid.innerHTML = '';
@@ -790,7 +805,7 @@ function spawnAsset(type){
   if(drawerTargetPanel){
     const panel = findEl(drawerTargetPanel);
     if(panel && panel.type === 'panel'){
-      if(type === 'panel'){ drawerTargetPanel=null; closeDrawer(); return; } // no nested panels
+      if(type === 'panel'){ drawerTargetPanel=null; closeDrawer(); return; }
       const child = newElement(type, 0, 0, panel.id);
       panel.children.push(child);
       selectedId = child.id;
@@ -808,26 +823,19 @@ function spawnAsset(type){
   renderAll();
   save();
 }
-function openDrawerForPanel(panelId){
-  drawerTargetPanel = panelId;
-  openDrawer();
-}
-function openDrawer(){ drawerOpen = true; drawer.classList.add('open'); hint.style.display='none'; }
-function closeDrawer(){ drawerOpen = false; drawer.classList.remove('open'); drawerTargetPanel=null; }
+function openDrawerForPanel(panelId){ drawerTargetPanel = panelId; openDrawer(); }
+function openDrawer(){ drawerOpen = true; drawer.classList.add('open'); drawerHandle.style.display='none'; hint.style.display='none'; }
+function closeDrawer(){ drawerOpen = false; drawer.classList.remove('open'); drawerHandle.style.display='flex'; drawerTargetPanel=null; }
 function toggleDrawer(){ drawerOpen ? closeDrawer() : openDrawer(); }
 
 drawerHandle.addEventListener('click', toggleDrawer);
 document.getElementById('btnCollapse').addEventListener('click', closeDrawer);
 document.getElementById('btnClear').addEventListener('click', ()=>{
   if(confirm('¿Borrar todos los elementos del lienzo?')){
-    pushHistory();
-    state.elements = [];
-    selectedId = null;
-    renderAll(); save();
+    pushHistory(); state.elements = []; selectedId = null; renderAll(); save();
   }
 });
 
-/* drag-up gesture on handle to open drawer */
 (function(){
   let startY = null;
   drawerHandle.addEventListener('pointerdown', ev=>{ startY = ev.clientY; });
@@ -837,7 +845,6 @@ document.getElementById('btnClear').addEventListener('click', ()=>{
   });
   drawerHandle.addEventListener('pointerup', ()=>{ startY = null; });
 })();
-/* swipe down on open drawer (near top) to close */
 (function(){
   let startY = null;
   drawer.addEventListener('pointerdown', ev=>{
@@ -863,11 +870,8 @@ load();
 buildAssetGrid();
 renderAll();
 
-/* Register service worker for offline/installable use */
 if('serviceWorker' in navigator){
-  window.addEventListener('load', ()=>{
-    navigator.serviceWorker.register('sw.js').catch(()=>{});
-  });
+  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
 }
 
 })();
